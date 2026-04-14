@@ -1,0 +1,51 @@
+#!/bin/bash
+
+# 백업 파일이 저장될 디렉터리
+BACKUP_DIR="$HOME/backup_dir"
+
+# 입력 인자 처리
+TARGET_DIR="${1:-.}"
+DAYS="${2:-30}"
+
+# 날짜 인자가 숫자인지 확인
+if ! [[ "$DAYS" =~ ^[0-9]+$ ]]; then
+    echo "오류: 날짜는 숫자로 입력해야 합니다."
+    echo "사용법: ./backup [대상디렉터리] [날짜]"
+    exit 1
+fi
+
+# 대상 디렉터리 존재 여부 확인
+if [ ! -d "$TARGET_DIR" ]; then
+    echo "오류: 대상 디렉터리가 존재하지 않습니다."
+    exit 1
+fi
+
+# 백업 디렉터리 생성
+mkdir -p "$BACKUP_DIR"
+
+# 압축 파일 이름 생성
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+ARCHIVE_NAME="backup_$TIMESTAMP.tar.gz"
+ARCHIVE_PATH="$BACKUP_DIR/$ARCHIVE_NAME"
+
+# 오래된 파일 찾기
+OLD_FILES=$(find "$TARGET_DIR" -type f -mtime +"$DAYS")
+
+# 파일이 없으면 종료
+if [ -z "$OLD_FILES" ]; then
+    echo "$DAYS일이 지난 파일이 없습니다."
+    exit 0
+fi
+
+# 압축
+tar -czf "$ARCHIVE_PATH" $OLD_FILES
+
+# 압축 성공 시 원본 삭제
+if [ $? -eq 0 ]; then
+    find "$TARGET_DIR" -type f -mtime +"$DAYS" -delete
+    echo "백업 완료: $ARCHIVE_PATH"
+    echo "원본 파일 삭제 완료"
+else
+    echo "압축 실패"
+    exit 1
+fi
